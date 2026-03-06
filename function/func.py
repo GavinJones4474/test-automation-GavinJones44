@@ -1,6 +1,6 @@
 # Function
 import logging
-
+import json
 
 def new():
     """ New is the only method that must be implemented by a Function.

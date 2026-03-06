@@ -14,25 +14,38 @@ async def test_function_handle():
     sent_headers = False
     sent_body = False
 
+    scope = {
+        'type': 'http',
+        'method': 'POST',
+        'headers': {
+            b'content-type': b'application/json',
+        }
+    }
+
+    async def receive():
+        return {
+            'type': 'http.request',
+            'body': b'{"values": ["1", "2", "3", "4"]}',
+            'more_body': False,
+        }
+
+
     # Mock Send
+    messages = []
     async def send(message):
-        nonlocal sent_ok
-        nonlocal sent_headers
-        nonlocal sent_body
-
-        if message.get('status') == 200:
-            sent_ok = True
-
-        if message.get('type') == 'http.response.start':
-            sent_headers = True
-
-        if message.get('type') == 'http.response.body':
-            sent_body = True
+        messages.append(message)
 
     # Invoke the Function
-    await f.handle({}, {}, send)
+    await f.handle(scope, receive, send)
 
     # Assert send was called
-    assert sent_ok, "Function did not send a 200 OK"
-    assert sent_headers, "Function did not send headers"
-    assert sent_body, "Function did not send a body"
+    assert len(messages) == 2, "Expected exactly 2 messages sent"
+
+    assert messages[0]['type'] == 'http.response.start', "First message should be response start"
+    assert messages[0]['status'] == 200, "Function did not send a 200 OK"
+
+    assert messages[1]['type'] == 'http.response.body', "Second message should be response body"
+
+    import json
+    body = json.loads(messages[1]['body'])
+    assert body['sum'] == 10, f"Expected sum of 10, got {body['sum']}"
